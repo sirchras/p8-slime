@@ -9,19 +9,9 @@ function _init()
 	player = newentity{
 		x = 60, y = 60,
 		sprite = newsprite(1),
-		control = playercontrolcmp(),
-		physics = playerphysicscmp(),
+		control = playercontrolcmp,
+		physics = playerphysicscmp,
 	}
-	--todo: move these somewhere more sensible - prob components?
-	--max speed, acceleration props
-	player.acc = 0.2
-	player.maxspeed = 2
-	--friction, gravity forces
-	player.f = 0.1 --%loss of momentum
-	player.g = 0.2
-	--jump force
-	player.jumpf = 3.6
-	player.grounded = false
 end
 
 function _update()
@@ -30,7 +20,6 @@ function _update()
 end
 
 function _draw()
-	--
 	pal()
 	cls()
 	-- map as an entity?
@@ -42,16 +31,15 @@ function issolid(cel)
 	return fget(mget(cel.x, cel.y), 0)
 end
 
---these fns might be superfluous
 -- get map cell of world coords
 function cel(v)
 	return vector(flr(v.x / 8), flr(v.y / 8))
 end
 
 -- get world pos of map cell coords
-function wld(v)
-	return v * 8
-end
+-- function wld(v)
+-- 	return v * 8
+-- end
 
 --entities:
 entity = {}
@@ -62,14 +50,11 @@ function newentity(arg)
 		v = vector(arg.dx or 0, arg.dy or 0),
 		w = arg.w or 8,
 		h = arg.h or arg.w or 8,
-		-- sprite = arg.sprite,
-		-- control = arg.control,
-		-- physics = arg.physics,
 	}
 	setmetatable(ent, entity)
 	ent.sprite = arg.sprite
-	ent.control = arg.control
-	ent.physics = arg.physics
+	ent.control = arg.control(ent)
+	ent.physics = arg.physics(ent)
 	--could add to different entity tables for optimization
 	return add(entities, ent)
 end
@@ -84,12 +69,17 @@ function newsprite(i)
 	return sp
 end
 
---passing the entity in as self to the control.update fn feels
--- a little jank right now, will see if there's a better way idk...
-function playercontrolcmp()
-	local control = {}
-	control.update = function(self)
-		local v, acc = self.v, self.acc
+function playercontrolcmp(self)
+	local control = {
+		--max speed, acceleration props
+		acc = 0.5,
+		maxspeed = 2,
+		--jump props
+		jumpf = 3,
+		grounded = false,
+	}
+	control.update = function()
+		local v, acc = self.v, control.acc
 		if btn(⬅️) then
 			v.x -= acc
 			self.sprite.flip = true
@@ -99,14 +89,14 @@ function playercontrolcmp()
 			self.sprite.flip = false
 		end
 		--limit horizontal velocity to maxspeed
-		if abs(v.x) > self.maxspeed then
-			v.x = sgn(v.x) * self.maxspeed
+		if abs(v.x) > control.maxspeed then
+			v.x = sgn(v.x) * control.maxspeed
 		end
 		--jump
-		if self.grounded and (btnp(⬆️) or btnp(❎) or btnp(🅾️)) then
+		if control.grounded and (btnp(⬆️) or btnp(❎) or btnp(🅾️)) then
 			--apply up force to v.y
-			v.y = -self.jumpf
-			self.grounded = false
+			v.y = -control.jumpf
+			control.grounded = false
 		end
 		self.v = v
 	end
@@ -114,28 +104,31 @@ function playercontrolcmp()
 end
 
 --todo: map collisions (ground/wall),
-function playerphysicscmp()
-	local physics = {}
-	physics.update = function(self)
+function playerphysicscmp(self)
+	local physics = {
+		--friction, gravity forces
+		f = 0.25, --%loss of momentum
+		g = 0.2,
+	}
+	physics.update = function()
 		local pos, v = self.pos, self.v
 		--friction (todo: different friction in air?)
-		v.x *= (1 - self.f)
+		v.x *= (1 - physics.f)
 		if abs(v.x) < 0.015 then v.x = 0 end
 		--acc by gravity
-		v.y += self.g
+		v.y += physics.g
 		--update pos
 		pos += v
-
-		--map collisions
-		--down:
-		self.grounded = false --assume falling until confirmed otherwise
+		--map collisions:
+		--down
+		self.control.grounded = false --assume falling until confirmed otherwise
 		if v.y > 0 then
 			local down = pos + vector(self.w / 2, self.h)
 			-- local t = down + v
 			if issolid(cel(down)) then
 				pos.y = flr(pos.y / 8) * 8
 				v.y = 0
-				self.grounded = true
+				self.control.grounded = true
 			end
 		end
 		--left/right
@@ -153,7 +146,6 @@ function playerphysicscmp()
 				v.y = 0
 			end
 		end
-
 		--update ent props
 		self.pos, self.v = pos, v
 	end
@@ -165,7 +157,7 @@ controlsys = {}
 controlsys.update = function()
 	for ent in all(entities) do
 		if not ent.control then goto continue end
-		ent.control.update(ent)
+		ent.control.update()
 		::continue::
 	end
 end
@@ -174,7 +166,7 @@ physicsys = {}
 physicsys.update = function(self)
 	for ent in all(entities) do
 		if not ent.physics then goto continue end
-		ent.physics.update(ent)
+		ent.physics.update()
 		::continue::
 	end
 end
