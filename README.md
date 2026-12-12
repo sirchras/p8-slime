@@ -6,5 +6,5 @@ just trying to make something, anything... the state of the fucking industry the
 
 ### credits
 
-sprites: [Emerald Fish](https://emerald-fish.itch.io/1bit-slime-platformer)
-code snippets: [P8 Cookbook](https://github.com/nateProjects/Pico-8-Cookbook)
+- sprites: [Emerald Fish](https://emerald-fish.itch.io/1bit-slime-platformer)
+- code snippets: [P8 Cookbook](https://github.com/nateProjects/Pico-8-Cookbook)
